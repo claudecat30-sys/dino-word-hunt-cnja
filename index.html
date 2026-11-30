@@ -621,7 +621,7 @@ function _split(L,seg,has){
  return r}
 
   var BASE = 'audio/';
-  var VER = '202611260700';   /* 建置時填入版本；重錄的音檔檔名不變，加版本參數避免瀏覽器播到舊快取 */
+  var VER = '202611300148';   /* 建置時填入版本；重錄的音檔檔名不變，加版本參數避免瀏覽器播到舊快取 */
   var IX = null;
   function index() {
     if (IX) return IX;
@@ -633,14 +633,36 @@ function _split(L,seg,has){
     return IX;
   }
   function has(L, k) { var ix = index(); return !!(ix && ix[L][_hash(L + '|' + k)]); }
-  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
+  /* 音訊模式（iOS/iPadOS 的 navigator.audioSession）：
+     平常用 ambient：聽機身側邊的靜音切換、音量鍵調的是這裡的聲音（使用者 2026-11-30：側邊不能調音量、不能靜音）。
+       原本設成 playback，那個模式會無視靜音切換。
+     語音辨識（麥克風）期間改成 auto，讓系統自己切到可以收音的模式；辨識結束再換回 ambient，
+       否則收完音之後聲音會留在通話模式（變小聲、從聽筒出來、音量鍵調不到）。 */
+  var SHARED = window; try { if (window.parent && window.parent.document) SHARED = window.parent; } catch (e) { }
+  function sess(t) { try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch (e) { } }
+  sess('ambient');
+  ['SpeechRecognition', 'webkitSpeechRecognition'].forEach(function (n) {
+    try {
+      var C = window[n]; if (!C || !C.prototype || C.prototype.__dino) return;
+      var P = C.prototype, st = P.start; P.__dino = 1;
+      P.start = function () {
+        var me = this, fin = function () { setTimeout(function () { if (SHARED.__dinoRec === me) { SHARED.__dinoRec = null; sess('ambient'); } }, 200); };
+        SHARED.__dinoRec = me; sess('auto');
+        try { me.addEventListener('end', fin); me.addEventListener('error', fin); } catch (e) { }
+        try { return st.apply(me, arguments); } catch (e) { fin(); throw e; }
+      };
+    } catch (e) { }
+  });
   var REAL = null, REALU = null;
   try { REAL = window.speechSynthesis || null; REALU = window.SpeechSynthesisUtterance || null; } catch (e) { }
   var el = null, unlocked = false, tok = 0, queue = [], busy = false, timer = null;
   var SIL = 'data:audio/mpeg;base64,/+MYxAAAAANIAAAAAExBTUUzLjk4LjIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
   function EL() { if (!el) { el = new Audio(); el.preload = 'auto'; el.setAttribute('playsinline', ''); el.setAttribute('webkit-playsinline', ''); } return el; }
+  var tries = 0;
   function unlock() {
-    if (unlocked || busy) return;
+    /* 解鎖最多試 4 次就不再試；麥克風收音中也不試：否則每次觸碰都播一小段靜音，會打斷語音辨識 */
+    if (unlocked || busy || tries >= 4 || SHARED.__dinoRec) return;
+    tries++;
     try { var a = EL(); a.src = SIL; var p = a.play(); if (p && p.then) p.then(function () { unlocked = true; }, function () { }); else unlocked = true; } catch (e) { }
   }
   /* iOS 音效：頁面的音效用 AudioContext 即時合成。iOS 上不是在觸碰當下建立的、或切到背景再回來的 AudioContext 會停住沒聲音，
@@ -1704,7 +1726,7 @@ function _split(L,seg,has){
  return r}
 
   var BASE = 'audio/';
-  var VER = '202611260700';   /* 建置時填入版本；重錄的音檔檔名不變，加版本參數避免瀏覽器播到舊快取 */
+  var VER = '202611300148';   /* 建置時填入版本；重錄的音檔檔名不變，加版本參數避免瀏覽器播到舊快取 */
   var IX = null;
   function index() {
     if (IX) return IX;
@@ -1716,14 +1738,36 @@ function _split(L,seg,has){
     return IX;
   }
   function has(L, k) { var ix = index(); return !!(ix && ix[L][_hash(L + '|' + k)]); }
-  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
+  /* 音訊模式（iOS/iPadOS 的 navigator.audioSession）：
+     平常用 ambient：聽機身側邊的靜音切換、音量鍵調的是這裡的聲音（使用者 2026-11-30：側邊不能調音量、不能靜音）。
+       原本設成 playback，那個模式會無視靜音切換。
+     語音辨識（麥克風）期間改成 auto，讓系統自己切到可以收音的模式；辨識結束再換回 ambient，
+       否則收完音之後聲音會留在通話模式（變小聲、從聽筒出來、音量鍵調不到）。 */
+  var SHARED = window; try { if (window.parent && window.parent.document) SHARED = window.parent; } catch (e) { }
+  function sess(t) { try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch (e) { } }
+  sess('ambient');
+  ['SpeechRecognition', 'webkitSpeechRecognition'].forEach(function (n) {
+    try {
+      var C = window[n]; if (!C || !C.prototype || C.prototype.__dino) return;
+      var P = C.prototype, st = P.start; P.__dino = 1;
+      P.start = function () {
+        var me = this, fin = function () { setTimeout(function () { if (SHARED.__dinoRec === me) { SHARED.__dinoRec = null; sess('ambient'); } }, 200); };
+        SHARED.__dinoRec = me; sess('auto');
+        try { me.addEventListener('end', fin); me.addEventListener('error', fin); } catch (e) { }
+        try { return st.apply(me, arguments); } catch (e) { fin(); throw e; }
+      };
+    } catch (e) { }
+  });
   var REAL = null, REALU = null;
   try { REAL = window.speechSynthesis || null; REALU = window.SpeechSynthesisUtterance || null; } catch (e) { }
   var el = null, unlocked = false, tok = 0, queue = [], busy = false, timer = null;
   var SIL = 'data:audio/mpeg;base64,/+MYxAAAAANIAAAAAExBTUUzLjk4LjIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
   function EL() { if (!el) { el = new Audio(); el.preload = 'auto'; el.setAttribute('playsinline', ''); el.setAttribute('webkit-playsinline', ''); } return el; }
+  var tries = 0;
   function unlock() {
-    if (unlocked || busy) return;
+    /* 解鎖最多試 4 次就不再試；麥克風收音中也不試：否則每次觸碰都播一小段靜音，會打斷語音辨識 */
+    if (unlocked || busy || tries >= 4 || SHARED.__dinoRec) return;
+    tries++;
     try { var a = EL(); a.src = SIL; var p = a.play(); if (p && p.then) p.then(function () { unlocked = true; }, function () { }); else unlocked = true; } catch (e) { }
   }
   /* iOS 音效：頁面的音效用 AudioContext 即時合成。iOS 上不是在觸碰當下建立的、或切到背景再回來的 AudioContext 會停住沒聲音，
@@ -2501,7 +2545,7 @@ window.DINO_btn=id=>{try{document.getElementById(id).click()}catch(e){}};
 </html>
 </script><div id="app"></div>
 <script src="img.js"></script>
-<script src="audio/index.js?v=202611260700"></script>
+<script src="audio/index.js?v=202611300148"></script>
 <script>
 /* 預錄語音播放器（build.js 會把這個檔案整段放進頁面的三個程式裡）。
    頁面原本呼叫系統語音的地方（speechSynthesis、SpeechSynthesisUtterance）在建置時改名成 DINO_TTS、DINO_UTT，
@@ -2544,7 +2588,7 @@ function _split(L,seg,has){
  return r}
 
   var BASE = 'audio/';
-  var VER = '202611260700';   /* 建置時填入版本；重錄的音檔檔名不變，加版本參數避免瀏覽器播到舊快取 */
+  var VER = '202611300148';   /* 建置時填入版本；重錄的音檔檔名不變，加版本參數避免瀏覽器播到舊快取 */
   var IX = null;
   function index() {
     if (IX) return IX;
@@ -2556,14 +2600,36 @@ function _split(L,seg,has){
     return IX;
   }
   function has(L, k) { var ix = index(); return !!(ix && ix[L][_hash(L + '|' + k)]); }
-  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
+  /* 音訊模式（iOS/iPadOS 的 navigator.audioSession）：
+     平常用 ambient：聽機身側邊的靜音切換、音量鍵調的是這裡的聲音（使用者 2026-11-30：側邊不能調音量、不能靜音）。
+       原本設成 playback，那個模式會無視靜音切換。
+     語音辨識（麥克風）期間改成 auto，讓系統自己切到可以收音的模式；辨識結束再換回 ambient，
+       否則收完音之後聲音會留在通話模式（變小聲、從聽筒出來、音量鍵調不到）。 */
+  var SHARED = window; try { if (window.parent && window.parent.document) SHARED = window.parent; } catch (e) { }
+  function sess(t) { try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch (e) { } }
+  sess('ambient');
+  ['SpeechRecognition', 'webkitSpeechRecognition'].forEach(function (n) {
+    try {
+      var C = window[n]; if (!C || !C.prototype || C.prototype.__dino) return;
+      var P = C.prototype, st = P.start; P.__dino = 1;
+      P.start = function () {
+        var me = this, fin = function () { setTimeout(function () { if (SHARED.__dinoRec === me) { SHARED.__dinoRec = null; sess('ambient'); } }, 200); };
+        SHARED.__dinoRec = me; sess('auto');
+        try { me.addEventListener('end', fin); me.addEventListener('error', fin); } catch (e) { }
+        try { return st.apply(me, arguments); } catch (e) { fin(); throw e; }
+      };
+    } catch (e) { }
+  });
   var REAL = null, REALU = null;
   try { REAL = window.speechSynthesis || null; REALU = window.SpeechSynthesisUtterance || null; } catch (e) { }
   var el = null, unlocked = false, tok = 0, queue = [], busy = false, timer = null;
   var SIL = 'data:audio/mpeg;base64,/+MYxAAAAANIAAAAAExBTUUzLjk4LjIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
   function EL() { if (!el) { el = new Audio(); el.preload = 'auto'; el.setAttribute('playsinline', ''); el.setAttribute('webkit-playsinline', ''); } return el; }
+  var tries = 0;
   function unlock() {
-    if (unlocked || busy) return;
+    /* 解鎖最多試 4 次就不再試；麥克風收音中也不試：否則每次觸碰都播一小段靜音，會打斷語音辨識 */
+    if (unlocked || busy || tries >= 4 || SHARED.__dinoRec) return;
+    tries++;
     try { var a = EL(); a.src = SIL; var p = a.play(); if (p && p.then) p.then(function () { unlocked = true; }, function () { }); else unlocked = true; } catch (e) { }
   }
   /* iOS 音效：頁面的音效用 AudioContext 即時合成。iOS 上不是在觸碰當下建立的、或切到背景再回來的 AudioContext 會停住沒聲音，
@@ -2986,11 +3052,11 @@ GAMES[1]=[
   function listen(){if(A.ended||busy)return;if(!SR){heard.textContent=L("这个浏览器不能用麦克风，念完请按“我念好了”","このブラウザではマイクが使えません。読んだら「読めたよ」をおしてね");return}
    if(listening){try{rec.stop()}catch(e){}return}
    hush();rec=new SR();rec.lang="zh-CN";rec.interimResults=false;rec.maxAlternatives=5;listening=true;bar.querySelector("#mic").classList.add("rec");heard.textContent=L("我在听……","聞いているよ…");
-   rec.onresult=e=>{const alts=[...e.results[0]].map(r=>norm(r.transcript));const t=target();const ok=alts.some(a=>a.includes(t)||(t.length>1&&[...t].filter(ch=>a.includes(ch)).length>=t.length-0));
-    heard.textContent=L("我听到：","I heard: ")+(alts[0]||"");if(ok)hatch(20);else{tries++;SFX.no();A.miss(Q.c);heard.textContent+=L("　再试一次！","  もう一度！");if(tries>=2)demo()}};
-   rec.onerror=e=>{heard.textContent=e.error==="not-allowed"||e.error==="service-not-allowed"?L("麦克风没有开，念完请按“我念好了”","マイクがオフです。読んだら「読めたよ」をおしてね"):L("没听清楚，再按一次麦克风","聞きとれなかったよ。もう一度マイクをおしてね")};
-   rec.onend=()=>{listening=false;bar.querySelector("#mic").classList.remove("rec")};
-   try{rec.start()}catch(e){listening=false}
+   micRun(rec,{norm,done:()=>{listening=false;bar.querySelector("#mic").classList.remove("rec")},ok:alts=>micOK(alts,norm(target())),heard:a=>{heard.textContent=
+    L("我听到：","I heard: ")+a},hit:()=>hatch(20),miss:()=>{tries++;SFX.no();A.miss(Q.c);heard.textContent+=L("　再试一次！","  もう一度！");if(tries>=2)demo()},
+   none:err=>{SFX.no();heard.textContent=err==="not-allowed"||err==="service-not-allowed"?L("麦克风没有开，念完请按“我念好了”","マイクがオフです。読んだら「読めたよ」をおしてね"):L("没听清楚，再按一次麦克风","聞きとれなかったよ。もう一度マイクをおしてね")}});
+   
+   
   }
   bar.querySelector("#mic").onclick=listen;bar.querySelector("#lis").onclick=demo;bar.querySelector("#self").onclick=()=>hatch(10);
   this.stop=()=>{try{rec&&rec.abort()}catch(e){}};
@@ -3174,7 +3240,7 @@ function mkStack(cfg){return function(A){
  round();
 }}
 /* ---- 发音型 ---- */
-function mkSpeak(cfg){return function(A){
+function micRun(rec,o){let alts=[],fin=false,tI=0,tM=0,err="";const end=()=>{if(fin)return;fin=true;clearTimeout(tI);clearTimeout(tM);try{rec.stop()}catch(e){}o.done();if(alts.length){o.heard(alts[0]);if(o.ok(alts))o.hit();else o.miss()}else o.none(err)};rec.interimResults=true;try{rec.continuous=false}catch(e){}rec.onresult=e=>{const R=e.results,last=R[R.length-1];let whole="";for(let i=0;i<R.length;i++)whole+=R[i][0].transcript;alts=[whole,...[...last].map(r=>r.transcript)].map(o.norm).filter(Boolean);if(alts.length){o.heard(alts[0]);if(o.ok(alts)){end();return}}clearTimeout(tI);tI=setTimeout(end,last.isFinal?80:1500)};rec.onerror=e=>{err=(e&&e.error)||"error";if(err==="aborted"){fin=true;clearTimeout(tI);clearTimeout(tM);o.done();return}setTimeout(end,60)};rec.onend=()=>setTimeout(end,150);tM=setTimeout(end,10000);try{rec.start()}catch(e){err="start";end()}}function micOK(alts,t){const T=[...t],rd=ch=>CZ[ch]||"",bare=z=>z.normalize("NFD").replace(/[\u0300-\u036f\u02ca\u02c7\u02cb\u02d9]/g,"");const sc=a=>{const A=[...a];return T.filter(ch=>A.includes(ch)||(rd(ch)&&A.some(x=>rd(x)===rd(ch)))||(T.length===1&&rd(ch)&&A.some(x=>rd(x)&&bare(rd(x))===bare(rd(ch))))).length/T.length};return Math.max(0,...alts.map(sc))>=(T.length>4?.7:1)}function mkSpeak(cfg){return function(A){
  const S=A.stage,g=cfg.g;let Q,tries=0,rec=null,listening=false,busy=false;const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  const card=promptCard(A,11);const egg=document.createElement("div");egg.className="egg";egg.style.bottom="27%";egg.innerHTML=`<img src="${im(cfg.sp)}">`;S.appendChild(egg);
  const bar=document.createElement("div");bar.style.cssText="position:absolute;left:0;right:0;bottom:3%;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:12";
@@ -3191,10 +3257,10 @@ function mkSpeak(cfg){return function(A){
  const norm=s=>s.replace(/[\s，。！？、,.!?“”‘’]/g,"");
  function listen(){if(A.ended||busy)return;if(!SR){heard.textContent=L("这个浏览器不能用麦克风，念完请按“我念好了”","このブラウザではマイクが使えません。読んだら「読めたよ」をおしてね");return}
   if(listening){try{rec.stop()}catch(e){}return}hush();rec=new SR();rec.lang=CNV?"zh-CN":"zh-TW";rec.interimResults=false;rec.maxAlternatives=5;listening=true;bar.querySelector(".mic").classList.add("rec");heard.textContent=L("我在听……","聞いているよ…");
-  rec.onresult=e=>{const alts=[...e.results[0]].map(r=>norm(r.transcript));const t=norm(Q.t);const sc=a=>[...t].filter(ch=>a.includes(ch)).length/[...t].length;const best=Math.max(...alts.map(sc));
-   heard.textContent=L("我听到：","I heard: ")+(alts[0]||"");if(best>=(t.length>4?.7:1))win(20);else{tries++;SFX.no();A.miss(Q.c);heard.textContent+=L("　再试一次！","  もう一度！");if(tries>=2)demo()}};
-  rec.onerror=e=>{heard.textContent=e.error==="not-allowed"||e.error==="service-not-allowed"?L("麦克风没有开，念完请按“我念好了”","マイクがオフです。読んだら「読めたよ」をおしてね"):L("没听清楚，再按一次麦克风","聞きとれなかったよ。もう一度マイクをおしてね")};
-  rec.onend=()=>{listening=false;bar.querySelector(".mic").classList.remove("rec")};try{rec.start()}catch(e){listening=false}}
+  micRun(rec,{norm,done:()=>{listening=false;bar.querySelector(".mic").classList.remove("rec")},ok:alts=>micOK(alts,norm(Q.t)),heard:a=>{heard.textContent=
+   L("我听到：","I heard: ")+a},hit:()=>win(20),miss:()=>{tries++;SFX.no();A.miss(Q.c);heard.textContent+=L("　再试一次！","  もう一度！");if(tries>=2)demo()},
+  none:err=>{SFX.no();heard.textContent=err==="not-allowed"||err==="service-not-allowed"?L("麦克风没有开，念完请按“我念好了”","マイクがオフです。読んだら「読めたよ」をおしてね"):L("没听清楚，再按一次麦克风","聞きとれなかったよ。もう一度マイクをおしてね")}});
+  }
  bar.querySelector(".mic").onclick=listen;bar.querySelector(".lis").onclick=demo;bar.querySelector(".self").onclick=()=>win(10);
  cleanup.push(()=>{try{rec&&rec.abort()}catch(e){}});
  round();
